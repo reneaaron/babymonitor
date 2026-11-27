@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0f14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Baby Monitor</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #0b0f14; color: #e8edf2;
+    font: 16px/1.4 system-ui, sans-serif; overscroll-behavior: none; }
+  section { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  section[hidden] { display: none; }
+  .center { align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
+  h1 { font-size: 26px; margin: 0 0 8px; }
+  p { margin: 0; color: #9aa7b4; max-width: 30em; }
+  button { font: inherit; color: inherit; border: 0; border-radius: 14px; background: #1b2530;
+    padding: 14px 18px; cursor: pointer; }
+  button:active { background: #2a3847; }
+  button.big { width: min(320px, 100%); padding: 22px; font-size: 19px; font-weight: 600; }
+  button.primary { background: #3b82f6; }
+  button.link { background: none; color: #9aa7b4; text-decoration: underline; padding: 8px; }
+  button.on { background: #f5c542; color: #111; }
+  input { font: inherit; width: min(320px, 100%); padding: 14px; border-radius: 14px; border: 1px solid #2a3847;
+    background: #111820; color: inherit; }
+  video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  .stage { flex: 1; min-height: 0; position: relative; }
+  .pill { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px;
+    display: flex; gap: 8px; align-items: center; justify-content: space-between; pointer-events: none; }
+  .pill span { background: #000a; padding: 6px 12px; border-radius: 99px; font-size: 14px; }
+  .dot::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+    background: #ef4444; margin-right: 8px; }
+  .dot.ok::before { background: #22c55e; }
+  .meter { height: 10px; background: #1b2530; }
+  .meter i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .25s linear; }
+  .meter i.loud { background: #f59e0b; }
+  .bar { display: flex; gap: 8px; padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .bar button { flex: 1; padding: 14px 6px; font-size: 15px; }
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: #0b0f14f2; }
+  .overlay[hidden] { display: none; }
+  #dim { background: #000; color: #333; }
+  #qr { background: #fff; padding: 8px; border-radius: 12px; width: min(300px, 80vw); }
+  #qr svg { display: block; width: 100%; height: auto; }
+  #alarm { background: #7f1d1dee; }
+  #scanv { width: min(320px, 100%); height: 240px; border-radius: 14px; }
+</style>
+</head>
+<body>
+
+<section id="home" class="center">
+  <h1>Baby Monitor</h1>
+  <p>Pick what this phone does. Both phones stay on, screen up, ideally on a charger.</p>
+  <button class="big primary" id="beMonitor">Baby unit<br><small>camera + microphone</small></button>
+  <button class="big" id="beRemote">Parent unit<br><small>watch + listen</small></button>
+  <button class="link" id="reset" hidden>Reset pairing</button>
+</section>
+
+<section id="pair" class="center" hidden>
+  <h1>Pair with baby unit</h1>
+  <p>On the baby unit tap <b>Pair</b>, then scan its QR code here.</p>
+  <video id="scanv" playsinline muted hidden></video>
+  <button class="big primary" id="scan">Scan QR code</button>
+  <input id="code" placeholder="…or paste pairing link" autocapitalize="off" autocomplete="off">
+  <button id="codeGo">Connect</button>
+  <button class="link" onclick="location.reload()">Back</button>
+</section>
+
+<section id="monitor" hidden>
+  <div class="stage">
+    <video id="lv" playsinline muted autoplay></video>
+    <div class="pill"><span id="mstatus" class="dot">Starting…</span></div>
+  </div>
+  <div class="meter"><i id="mlevel"></i></div>
+  <div class="bar">
+    <button id="mPair">Pair</button>
+    <button id="mFlip">Flip cam</button>
+    <button id="mDim">Dim screen</button>
+    <button onclick="location.reload()">Stop</button>
+  </div>
+</section>
+
+<section id="remote" hidden>
+  <div class="stage">
+    <video id="rv" playsinline autoplay></video>
+    <div class="pill"><span id="rstatus" class="dot">Connecting…</span><span id="rbatt" hidden></span></div>
+  </div>
+  <div class="meter"><i id="rlevel"></i></div>
+  <div class="bar">
+    <button id="rMute">Mute</button>
+    <button id="rTorch">Light</button>
+    <button id="rFlip">Flip cam</button>
+    <button onclick="location.reload()">Stop</button>
+  </div>
+</section>
+
+<div id="qrbox" class="overlay" hidden>
+  <p>Scan with the parent phone</p>
+  <div id="qr"></div>
+  <button id="copy">Copy pairing link</button>
+  <button class="link" onclick="qrbox.hidden=true">Close</button>
+</div>
+<div id="dim" class="overlay" hidden>Monitoring — tap to wake</div>
+<div id="tap" class="overlay" hidden><button class="big primary">Tap to enable sound</button></div>
+<div id="alarm" class="overlay" hidden>
+  <h1>Connection to baby unit lost</h1>
+  <p style="color:#fff">Still retrying. Check the other phone.</p>
+  <button class="big" id="silence">Silence alarm</button>
+</div>
+
+<script src="peerjs.min.js"></script>
+<script src="qrcode.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const show = id => document.querySelectorAll('section').forEach(s => s.hidden = s.id !== id);
+const PREFIX = 'babymon-';
+const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+// The room code is the only secret: whoever has it can watch. ~99 bits, random.
+let room = localStorage.getItem('room');
+const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => ALPHABET[b % ALPHABET.length]).join('');
+function setRoom(text) {
+  const m = /([a-z2-9]{20})\s*$/.exec(String(text).trim());
+  if (!m) return false;
+  room = m[1];
+  localStorage.setItem('room', room);
+  return true;
+}
+if (location.hash && setRoom(location.hash)) history.replaceState(null, '', location.pathname);
+$('reset').hidden = !room;
+$('reset').onclick = () => { localStorage.removeItem('room'); location.reload(); };
+
+let active = null, peer = null, wakeLock = null;
+async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (active && document.visibilityState === 'visible') keepAwake(); });
+
+// ───────────── Baby unit ─────────────
+let stream, facing = 'environment', torch = false, level = 0, battery = null;
+const conns = new Map(), calls = new Map();   // keyed by parent peer id
+const camera = () => ({ facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } });
+
+$('beMonitor').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      // no noise suppression: quiet whimpers must get through
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
+      video: camera(),
+    });
+  } catch (e) { alert('Camera and microphone access needed: ' + e.message); return; }
+  if (!room) setRoom(newRoom());
+  active = 'monitor';
+  show('monitor');
+  $('lv').srcObject = stream;
+  keepAwake();
+  startMeter();
+  navigator.getBattery?.().then(b => { battery = b; }).catch(() => {});
+  monitorPeer();
+  setInterval(heartbeat, 500);
+};
+
+function monitorPeer() {
+  peer = new Peer(PREFIX + room);
+  peer.on('connection', conn => {
+    const id = conn.peer;
+    conn.on('open', () => {
+      drop(id);
+      conns.set(id, conn);
+      calls.set(id, peer.call(id, stream));
+    });
+    conn.on('data', d => { if (d.cmd === 'flip') flip(); if (d.cmd === 'torch') setTorch(!torch); });
+    conn.on('close', () => { if (conns.get(id) === conn) drop(id); });
+  });
+  peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000));
+  peer.on('close', () => setTimeout(monitorPeer, 3000));   // fatal (e.g. id still held after reload): start over
+  peer.on('error', e => console.warn('peer', e.type));
+}
+function drop(id) {
+  calls.get(id)?.close(); calls.delete(id);
+  conns.get(id)?.close(); conns.delete(id);
+}
+function heartbeat() {
+  const msg = { l: level, b: battery ? Math.round(battery.level * 100) : null, c: !!battery?.charging, t: torch, f: facing };
+  for (const [id, conn] of conns) {
+    const state = calls.get(id)?.peerConnection?.iceConnectionState;
+    if (!conn.open || state === 'failed' || state === 'closed') drop(id);
+    else conn.send(msg);
+  }
+  $('mlevel').style.width = level * 100 + '%';
+  level = 0;
+  const online = peer && !peer.disconnected && !peer.destroyed;
+  $('mstatus').className = 'dot' + (conns.size ? ' ok' : '');
+  $('mstatus').textContent = conns.size ? conns.size + ' parent unit' + (conns.size > 1 ? 's' : '') + ' connected'
+    : online ? 'Waiting for parent unit' : 'No network — retrying';
+}
+function startMeter() {
+  const ac = new AudioContext(), an = ac.createAnalyser();
+  an.fftSize = 8192;   // ~170 ms window > 100 ms sample interval, so no audio goes unmeasured
+  ac.resume();
+  ac.createMediaStreamSource(stream).connect(an);
+  const buf = new Float32Array(an.fftSize);
+  setInterval(() => {
+    an.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (const v of buf) sum += v * v;
+    const db = 10 * Math.log10(sum / buf.length + 1e-10);
+    level = Math.max(level, Math.min(1, Math.max(0, (db + 60) / 50)));
+  }, 100);
+}
+async function flip() {
+  facing = facing === 'environment' ? 'user' : 'environment';
+  torch = false;
+  const old = stream.getVideoTracks()[0];
+  old?.stop();   // many phones can't open both cameras at once
+  try {
+    const track = (await navigator.mediaDevices.getUserMedia({ video: camera() })).getVideoTracks()[0];
+    if (old) stream.removeTrack(old);
+    stream.addTrack(track);
+    $('lv').srcObject = stream;
+    for (const call of calls.values())
+      call.peerConnection?.getSenders().find(s => s.track?.kind === 'video')?.replaceTrack(track);
+  } catch (e) { console.warn('flip', e); }
+}
+async function setTorch(on) {
+  try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); torch = on; }
+  catch { torch = false; }
+}
+$('mFlip').onclick = flip;
+$('mDim').onclick = () => { $('dim').hidden = false; };
+$('dim').onclick = () => { $('dim').hidden = true; };
+$('mPair').onclick = () => {
+  const qr = qrcode(0, 'M');
+  qr.addData(pairLink());
+  qr.make();
+  $('qr').innerHTML = qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+  $('qrbox').hidden = false;
+};
+const pairLink = () => location.origin + location.pathname + '#r=' + room;
+$('copy').onclick = () => navigator.clipboard.writeText(pairLink()).then(() => { $('copy').textContent = 'Copied'; });
+
+// ───────────── Parent unit ─────────────
+let conn = null, lastBeat = 0, lastTry = 0, silenced = false, alarmCtx = null;
+
+$('beRemote').onclick = () => room ? startRemote() : show('pair');
+$('codeGo').onclick = () => setRoom($('code').value) ? startRemote() : alert('That is not a pairing link.');
+$('scan').onclick = async () => {
+  if (!('BarcodeDetector' in window)) return alert('QR scanning not supported in this browser — paste the pairing link instead.');
+  let cam;
+  try { cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
+  catch (e) { return alert('Camera access needed to scan: ' + e.message); }
+  const v = $('scanv');
+  v.hidden = false; v.srcObject = cam; await v.play();
+  const detector = new BarcodeDetector({ formats: ['qr_code'] });
+  const timer = setInterval(async () => {
+    const codes = await detector.detect(v).catch(() => []);
+    if (!codes.some(c => setRoom(c.rawValue))) return;
+    clearInterval(timer);
+    cam.getTracks().forEach(t => t.stop());
+    startRemote();
+  }, 300);
+};
+
+function startRemote() {
+  active = 'remote';
+  show('remote');
+  keepAwake();
+  alarmCtx = new AudioContext();
+  lastBeat = Date.now();
+  remotePeer();
+  setInterval(watchdog, 1000);
+}
+function remotePeer() {
+  peer = new Peer();
+  peer.on('open', dial);
+  peer.on('call', call => {
+    call.answer();   // receive only
+    call.on('stream', s => {
+      if ($('rv').srcObject === s) return;   // fires once per track
+      $('rv').srcObject = s;
+      $('rv').play().catch(e => { if (e.name === 'NotAllowedError') $('tap').hidden = false; });
+    });
+  });
+  peer.on('error', e => console.warn('peer', e.type));
+}
+function dial() {
+  lastTry = Date.now();
+  if (peer.destroyed) return remotePeer();
+  if (peer.disconnected) return peer.reconnect();   // fires 'open' again → dial
+  conn?.close();
+  conn = peer.connect(PREFIX + room);
+  conn.on('data', onBeat);
+}
+function onBeat(d) {
+  lastBeat = Date.now();
+  $('rlevel').style.width = d.l * 100 + '%';
+  $('rlevel').className = d.l > 0.6 ? 'loud' : '';
+  $('rbatt').hidden = d.b == null;
+  $('rbatt').textContent = 'Baby unit ' + d.b + '%' + (d.c ? ' ⚡' : '');
+  $('rTorch').className = d.t ? 'on' : '';
+}
+// The heartbeat is the source of truth: WebRTC close events are unreliable when Wi-Fi just vanishes.
+function watchdog() {
+  const gap = Date.now() - lastBeat, ok = gap < 4000;
+  $('rstatus').className = 'dot' + (ok ? ' ok' : '');
+  $('rstatus').textContent = ok ? 'Live' : 'No signal — retrying';
+  if (!ok && Date.now() - lastTry > 5000) dial();
+  if (ok) silenced = false;
+  const alarm = gap > 15000 && !silenced;
+  $('alarm').hidden = !alarm;
+  if (alarm) beep();
+}
+function beep() {
+  alarmCtx.resume();
+  const t = alarmCtx.currentTime, osc = alarmCtx.createOscillator(), gain = alarmCtx.createGain();
+  osc.frequency.value = 880;
+  osc.connect(gain).connect(alarmCtx.destination);
+  gain.gain.setValueAtTime(0.5, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+  osc.start(t); osc.stop(t + 0.5);
+  navigator.vibrate?.(300);
+}
+$('silence').onclick = () => { silenced = true; $('alarm').hidden = true; };
+$('tap').onclick = () => { $('tap').hidden = true; $('rv').play(); };
+$('rMute').onclick = () => {
+  $('rv').muted = !$('rv').muted;
+  $('rMute').textContent = $('rv').muted ? 'Unmute' : 'Mute';
+  $('rMute').className = $('rv').muted ? 'on' : '';
+};
+$('rTorch').onclick = () => conn?.open && conn.send({ cmd: 'torch' });
+$('rFlip').onclick = () => conn?.open && conn.send({ cmd: 'flip' });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
