@@ -54,6 +54,7 @@
   .note { font-size: 14px; margin-top: 6px; }
   .quiet { color: var(--mist); font-size: 14px; text-decoration: underline; text-underline-offset: 3px;
     padding: 10px 0; align-self: flex-start; }
+  .quiet + .quiet { margin-top: -14px; }
   input { font: inherit; width: 100%; padding: 16px 18px; border-radius: 16px; border: 1.5px solid var(--dusk-2);
     background: var(--deep); color: inherit; }
   input::placeholder { color: #6f7699; }
@@ -87,6 +88,9 @@
   .keys.six { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
   .keys.six .key { min-height: 58px; padding: 10px 4px 8px; }
   video.nv { filter: url(#nv); }
+  .stage.flash::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    box-shadow: inset 0 0 0 6px var(--moon), inset 0 0 60px #f3d9a488; animation: flash 1.6s ease-out both; }
+  @keyframes flash { to { opacity: 0; } }
 
   /* Overlays */
   .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center;
@@ -99,7 +103,7 @@
   #alarm { background: #5c2230f7; animation: throb 1s ease-in-out infinite; }
   #alarm p { color: #f6d7d7; }
   @keyframes throb { 50% { background: #7a2b3cf7; } }
-  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -110,6 +114,7 @@
   <button class="choice lit" id="beMonitor"><b>Stays with the baby</b><span>Uses the camera and microphone</span></button>
   <button class="choice" id="beRemote"><b>Comes with you</b><span>Shows the picture and plays the sound</span></button>
   <p class="note">Keep both phones plugged in with this app open.</p>
+  <button class="quiet" id="install" hidden>Add to home screen</button>
   <button class="quiet" id="reset" hidden>Forget pairing</button>
 </section>
 
@@ -150,7 +155,7 @@
       <button class="key" id="rMute"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span>Mute</span></button>
       <button class="key" id="rTorch"><svg viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-4 10.5c.8.8 1.2 1.6 1.3 2.5h5.4c.1-.9.5-1.7 1.3-2.5A6 6 0 0 0 12 3z"/></svg><span>Night light</span></button>
       <button class="key" id="rNight"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Night vision</span></button>
-      <button class="key" id="rBuzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5v5M19.5 9.5v5"/></svg><span>Buzz alerts</span></button>
+      <button class="key" id="rBuzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5v5M19.5 9.5v5"/></svg><span>Alerts</span></button>
       <button class="key" id="rFlip"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.6 12.6a2.6 2.6 0 0 1 4.6-1.2M14.4 14.4a2.6 2.6 0 0 1-4.6 1.2"/></svg><span>Flip camera</span></button>
       <button class="key end" onclick="location.reload()"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg><span>Stop</span></button>
     </div>
@@ -428,7 +433,7 @@ function onBeat(d) {
   if (loud >= 2 || moving >= 2) {
     notice = loud >= 2 ? 'Noise' : 'Movement';
     noticeUntil = Date.now() + 4000;
-    if (buzz && Date.now() - lastBuzz > 8000) { lastBuzz = Date.now(); navigator.vibrate?.([400, 150, 400]); }
+    if (buzz && Date.now() - lastBuzz > 8000) { lastBuzz = Date.now(); alertNow(); }
   }
 }
 // The heartbeat is the source of truth: WebRTC close events are unreliable when Wi-Fi just vanishes.
@@ -452,6 +457,26 @@ function beep() {
   osc.start(t); osc.stop(t + 0.5);
   navigator.vibrate?.(300);
 }
+// Vibration alone is unreliable: Android drops it when touch feedback is off or the phone is silent.
+function alertNow() {
+  navigator.vibrate?.([400, 150, 400]);
+  alarmCtx.resume();
+  [660, 880].forEach((freq, i) => {
+    const t = alarmCtx.currentTime + i * 0.18, osc = alarmCtx.createOscillator(), gain = alarmCtx.createGain();
+    osc.frequency.value = freq;
+    osc.connect(gain).connect(alarmCtx.destination);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.2, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+    osc.start(t); osc.stop(t + 0.35);
+  });
+  const stage = $('rv').parentElement;
+  stage.classList.remove('flash');
+  void stage.offsetWidth;   // restart the animation
+  stage.classList.add('flash');
+  clearTimeout(stage.flashTimer);
+  stage.flashTimer = setTimeout(() => stage.classList.remove('flash'), 1700);
+}
 $('silence').onclick = () => { silenced = true; $('alarm').hidden = true; };
 $('tap').onclick = () => { $('tap').hidden = true; $('rv').play(); };
 $('rMute').onclick = () => {
@@ -468,12 +493,18 @@ paintToggles();
 $('rNight').onclick = () => { nightVision = !nightVision; localStorage.setItem('night', +nightVision); paintToggles(); };
 $('rBuzz').onclick = () => {
   buzz = !buzz; localStorage.setItem('buzz', +buzz); paintToggles();
-  if (buzz) navigator.vibrate?.(200);   // so you feel what an alert is like
+  if (buzz) alertNow();   // preview, so you know what an alert is like
 };
 $('rTorch').onclick = () => conn?.open && conn.send({ cmd: 'torch' });
 $('rFlip').onclick = () => conn?.open && conn.send({ cmd: 'flip' });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// Chrome fires this only when the app is installable and not installed yet.
+let installPrompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('install').hidden = false; });
+addEventListener('appinstalled', () => { $('install').hidden = true; });
+$('install').onclick = async () => { await installPrompt.prompt(); installPrompt = null; $('install').hidden = true; };
 </script>
 </body>
 </html>
