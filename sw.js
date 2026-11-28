@@ -1,5 +1,5 @@
 // Network first (so updates land immediately), cache as fallback when offline.
-const CACHE = 'babymon-v2';
+const CACHE = 'babymon-v3';
 const SHELL = ['./', 'index.html', 'peerjs.min.js', 'qrcode.min.js', 'fraunces.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -16,4 +16,10 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+// Tapping an alert brings the monitor back to the front.
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(list => list[0] ? list[0].focus() : self.clients.openWindow('./')));
 });
