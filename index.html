@@ -96,7 +96,8 @@
   .key.on svg { stroke: #2a2440; }
   .key.end { background: none; color: var(--mist); box-shadow: inset 0 0 0 1.5px var(--dusk-2); }
   .key.end svg { stroke: var(--mist); }
-  .keys.six { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .keys.six { grid-auto-flow: row; grid-template-columns: repeat(4, 1fr); }
+  .key.wide { grid-column: span 2; }
   .keys.six .key { min-height: 70px; padding: 12px 4px 10px; }
   video.nv { filter: url(#nv); }
   .stage.flash::after { content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -142,6 +143,7 @@
 <section id="monitor" class="screen live" hidden>
   <div class="stage">
     <video id="lv" playsinline muted autoplay></video>
+    <audio id="talk" autoplay></audio>
     <div class="chips"><span id="mstatus" class="chip dot">Starting</span></div>
   </div>
   <div class="deck">
@@ -163,10 +165,11 @@
   <div class="deck">
     <div class="sound"><small>Sound,<br>last minute</small><canvas id="rlevel"></canvas></div>
     <div class="keys six">
+      <button class="key wide" id="rTalk"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span>Talk to baby</span></button>
       <button class="key" id="rMute"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span>Mute</span></button>
+      <button class="key" id="rBuzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5v5M19.5 9.5v5"/></svg><span>Alerts</span></button>
       <button class="key" id="rTorch"><svg viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-4 10.5c.8.8 1.2 1.6 1.3 2.5h5.4c.1-.9.5-1.7 1.3-2.5A6 6 0 0 0 12 3z"/></svg><span>Night light</span></button>
       <button class="key" id="rNight"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Night vision</span></button>
-      <button class="key" id="rBuzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5v5M19.5 9.5v5"/></svg><span>Alerts</span></button>
       <button class="key" id="rFlip"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.6 12.6a2.6 2.6 0 0 1 4.6-1.2M14.4 14.4a2.6 2.6 0 0 1-4.6 1.2"/></svg><span>Flip camera</span></button>
       <button class="key end" onclick="location.reload()"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg><span>Stop</span></button>
     </div>
@@ -282,6 +285,11 @@ function monitorPeer() {
     });
     conn.on('close', () => { if (conns.get(id) === conn) drop(id); });
   });
+  // Talk-back: the viewer calls in with its microphone; play it on this phone's speaker.
+  peer.on('call', call => {
+    call.answer();
+    call.on('stream', s => { $('talk').srcObject = s; $('talk').play().catch(() => {}); });
+  });
   peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000));
   peer.on('close', () => setTimeout(monitorPeer, 3000));   // fatal (e.g. id still held after reload): start over
   peer.on('error', e => console.warn('peer', e.type));
@@ -379,6 +387,7 @@ $('copy').onclick = () => navigator.clipboard.writeText(pairLink()).then(() => {
 let conn = null, lastBeat = 0, lastTry = 0, silenced = false, alarmCtx = null;
 let nightVision = localStorage.getItem('night') === '1', buzz = localStorage.getItem('buzz') === '1';
 let loud = 0, moving = 0, lastBuzz = 0, notice = '', noticeUntil = 0;
+let talkStream = null, talkCall = null, wasMuted = false, quietUntil = 0;
 const LOUD = 0.6, MOVING = 0.02;   // LOUD matches where the ribbon turns red
 
 $('beRemote').onclick = () => room ? startRemote() : show('pair');
@@ -439,7 +448,7 @@ function onBeat(d) {
   $('rTorch').classList.toggle('on', d.t);
   if (d.n !== nightVision) conn.send({ cmd: 'night', on: nightVision });   // also re-syncs after the baby's phone restarts
   // Two beats in a row (about a second) so a single bump or click doesn't count.
-  loud = d.l > LOUD ? loud + 1 : 0;
+  loud = d.l > LOUD && !talkStream && Date.now() > quietUntil ? loud + 1 : 0;   // your own voice is not the baby
   moving = d.m > MOVING ? moving + 1 : 0;
   if (loud >= 2 || moving >= 2) {
     notice = loud >= 2 ? 'Noise' : 'Movement';
@@ -452,6 +461,7 @@ function watchdog() {
   const gap = Date.now() - lastBeat, ok = gap < 4000;
   $('rstatus').className = 'chip dot' + (ok ? ' ok' : '');
   $('rstatus').textContent = !ok ? 'Reconnecting' : Date.now() < noticeUntil ? notice : 'Live';
+  if (!ok && talkStream) setTalk(false);
   if (!ok && Date.now() - lastTry > 5000) dial();
   if (ok) silenced = false;
   const alarm = gap > 15000 && !silenced;
@@ -491,10 +501,30 @@ function alertNow() {
 $('silence').onclick = () => { silenced = true; $('alarm').hidden = true; };
 $('tap').onclick = () => { $('tap').hidden = true; $('rv').play(); };
 $('rMute').onclick = () => {
+  if (talkStream) return;   // sound is paused while talking
   $('rv').muted = !$('rv').muted;
   $('rMute').lastElementChild.textContent = $('rv').muted ? 'Unmute' : 'Mute';
   $('rMute').classList.toggle('on', $('rv').muted);
 };
+// Walkie-talkie style: while you talk, the baby's sound is paused here, otherwise you'd hear yourself echo back.
+async function setTalk(on) {
+  if (on) {
+    try { talkStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+    catch (e) { alert('Talking needs microphone access. ' + e.message); return; }
+    talkCall = peer.call(PREFIX + room, talkStream);
+    wasMuted = $('rv').muted;
+    $('rv').muted = true;
+  } else {
+    talkCall?.close();
+    talkStream?.getTracks().forEach(t => t.stop());
+    talkCall = talkStream = null;
+    $('rv').muted = wasMuted;
+    quietUntil = Date.now() + 2000;
+  }
+  $('rTalk').classList.toggle('on', on);
+  $('rTalk').lastElementChild.textContent = on ? 'Talking, tap to stop' : 'Talk to baby';
+}
+$('rTalk').onclick = () => setTalk(!talkStream);
 function paintToggles() {
   $('rv').classList.toggle('nv', nightVision);
   $('rNight').classList.toggle('on', nightVision);
