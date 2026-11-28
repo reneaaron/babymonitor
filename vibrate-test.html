@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1222">
+<title>Vibration test</title>
+<style>
+  body { margin: 0; padding: 28px; background: #0e1222; color: #ece7dc; font: 15px/1.5 system-ui, sans-serif; }
+  h1 { font: 300 30px/1.1 Georgia, serif; margin: 0 0 8px; }
+  p { color: #8d92a8; margin: 0 0 20px; }
+  button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none;
+    border: 1px solid #ffffff2a; border-radius: 16px; padding: 16px 20px; margin-bottom: 12px; }
+  button:active { background: #ffffff0a; }
+  pre { white-space: pre-wrap; word-break: break-word; font: 13px/1.5 ui-monospace, monospace; color: #d9c28f;
+    border-top: 1px solid #ffffff17; padding-top: 16px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<h1>Vibration test</h1>
+<p>Tap each button, say for each whether the phone buzzed, then send me the text at the bottom.</p>
+<button id="a">1. Vibrate from the page, 1 second</button>
+<button id="b">2. Vibrate pattern, three pulses</button>
+<button id="c">3. Send a notification</button>
+<button id="d">4. Vibrate while the microphone is open</button>
+<pre id="out"></pre>
+<script>
+const out = document.getElementById('out');
+const log = t => { out.textContent += t + '\n'; };
+log(navigator.userAgent);
+log('vibrate supported: ' + ('vibrate' in navigator));
+log('notifications: ' + ('Notification' in window ? Notification.permission : 'unsupported'));
+log('installed app: ' + matchMedia('(display-mode: standalone)').matches);
+
+a.onclick = () => log('1 → vibrate returned ' + navigator.vibrate(1000));
+b.onclick = () => log('2 → vibrate returned ' + navigator.vibrate([300, 150, 300, 150, 300]));
+c.onclick = async () => {
+  try {
+    const perm = await Notification.requestPermission();
+    const reg = await navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready);
+    await reg.showNotification('Test alert', { tag: 'vib-test', renotify: true, vibrate: [400, 150, 400], icon: 'icon-192.png' });
+    log('3 → permission ' + perm + ', notification shown');
+  } catch (e) { log('3 → failed: ' + e.message); }
+};
+// The live monitor keeps audio streams open; Android can mute haptics while it thinks a call is running.
+d.onclick = async () => {
+  try {
+    const mic = await navigator.mediaDevices.getUserMedia({ audio: true });
+    log('4 → mic open, vibrate returned ' + navigator.vibrate(1000));
+    setTimeout(() => mic.getTracks().forEach(t => t.stop()), 3000);
+  } catch (e) { log('4 → failed: ' + e.message); }
+};
+</script>
+</body>
+</html>
