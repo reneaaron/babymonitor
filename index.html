@@ -481,9 +481,8 @@ function beep() {
   gain.gain.setValueAtTime(0.5, t);
   gain.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
   osc.start(t); osc.stop(t + 0.5);
-  navigator.vibrate?.(300);
 }
-// Vibration alone is unreliable: Android drops it when touch feedback is off or the phone is silent.
+// Page vibration proved unreliable on Android, so alerts go out as a system notification plus chime and flash.
 function notify(text) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   navigator.serviceWorker?.ready
@@ -492,7 +491,6 @@ function notify(text) {
 }
 function alertNow(text) {
   notify(text);
-  navigator.vibrate?.([400, 150, 400]);
   alarmCtx.resume();
   [660, 880].forEach((freq, i) => {
     const t = alarmCtx.currentTime + i * 0.18, osc = alarmCtx.createOscillator(), gain = alarmCtx.createGain();
