@@ -27,16 +27,27 @@
   .screen { position: fixed; inset: 0; display: flex; flex-direction: column;
     padding: calc(28px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom)); }
 
-  /* Home and pairing: night sky above, choices in thumb reach */
+  /* Home and pairing: night sky above, choices in thumb reach; one calm column on wide screens */
   #home, #pair { justify-content: flex-end;
     background: radial-gradient(90% 46% at 82% 0%, #1b2244 0%, transparent 72%), var(--night); }
+  #home > *, #pair > *, .overlay > * { width: 100%; max-width: 440px; margin-inline: auto; }
   #home { gap: 0; }
   #pair { gap: 14px; }
-  .moon { position: absolute; top: calc(12vh + env(safe-area-inset-top)); right: 40px; width: 78px; height: 78px;
+  .sky { flex: 1; min-height: 120px; position: relative;
+    background:
+      radial-gradient(1.2px 1.2px at 12% 38%, #fff8 50%, transparent 52%),
+      radial-gradient(1px 1px at 34% 64%, #fff6 50%, transparent 52%),
+      radial-gradient(1.4px 1.4px at 52% 24%, #fff7 50%, transparent 52%),
+      radial-gradient(1px 1px at 68% 78%, #fff5 50%, transparent 52%),
+      radial-gradient(1px 1px at 24% 86%, #fff4 50%, transparent 52%),
+      radial-gradient(1.2px 1.2px at 92% 70%, #fff5 50%, transparent 52%); }
+  .brand { font-family: var(--display); font-variation-settings: "SOFT" 50, "opsz" 24; font-size: 16px;
+    color: var(--gold); letter-spacing: .01em; }
+  .moon { position: absolute; top: 34%; right: 10px; width: 78px; height: 78px;
     border-radius: 50%; box-shadow: inset -13px 5px 0 0 var(--gold); filter: drop-shadow(0 0 28px #d9c28f33);
     animation: rise 1.6s cubic-bezier(.2,.7,.2,1) both; }
   @keyframes rise { from { transform: translateY(30px) rotate(-12deg); opacity: 0; } }
-  #home h1 { margin-bottom: 26px; }
+  #home h1 { margin-bottom: 22px; }
   #pair h1 { margin-bottom: 6px; }
 
   .choice { display: block; width: 100%; text-align: left; padding: 17px 20px; border-radius: 16px;
@@ -48,17 +59,31 @@
   .choice.lit { border-color: #d9c28f73; }
   .choice.lit b { color: var(--gold); }
   /* The two roles read as a list, not as two competing buttons */
-  .choice.role { display: flex; align-items: center; gap: 22px; padding: 22px 4px; border: 0; border-radius: 0;
+  .choice.role { display: flex; align-items: center; gap: 18px; padding: 18px 2px; border: 0; border-radius: 0;
     border-top: 1px solid var(--line); }
-  .choice.role + .choice.role { border-bottom: 1px solid var(--line); }
-  .choice.role svg { flex: none; width: 28px; height: 28px; fill: none; stroke: var(--gold); stroke-width: 1.25;
+  .ring { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
+    border: 1px solid #d9c28f4d; background: radial-gradient(circle at 50% 35%, #d9c28f1a, transparent 70%);
+    transition: border-color .15s, background .15s; }
+  .choice.role:active .ring { border-color: var(--gold); }
+  .ring svg { width: 24px; height: 24px; fill: none; stroke: var(--gold); stroke-width: 1.25;
     stroke-linecap: round; stroke-linejoin: round; }
   .choice.role b { font-size: 25px; font-weight: 350; line-height: 1.2; }
-  .note { font-size: 13.5px; margin-top: 22px; }
+  /* Privacy: same family, a step quieter */
+  .choice.hush { border-bottom: 1px solid var(--line); padding: 14px 2px; }
+  .choice.hush .ring { width: 52px; height: 36px; border: 0; background: none; }
+  .choice.hush .ring svg { width: 20px; height: 20px; stroke: var(--mist); }
+  .choice.hush b { font-size: 16px; font-weight: 400; }
+  .choice.hush span { font-size: 12.5px; display: block; line-height: 1.4; }
+  .foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 18px;
+    margin-top: 16px; font-size: 12.5px; color: #6f748a; }
+  .foot .links { display: flex; gap: 18px; }
   .quiet { color: var(--mist); font-size: 13.5px; text-decoration: underline; text-decoration-color: #ffffff40;
     text-underline-offset: 4px; padding: 10px 0; align-self: flex-start; }
-  #home .quiet { margin-top: 6px; }
-  #home .quiet + .quiet { margin-top: -8px; }
+  .foot .quiet { font-size: 12.5px; padding: 6px 0; }
+  @media (min-width: 700px) and (min-height: 640px) {
+    #home { justify-content: center; }
+    .sky { flex: none; height: 210px; }
+  }
   input { font: inherit; width: 100%; padding: 15px 18px; border-radius: 16px; border: 1px solid var(--line);
     background: none; color: inherit; }
   input::placeholder { color: #666b82; }
@@ -108,6 +133,11 @@
   .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center;
     gap: 16px; padding: 28px; background: #0e1222f7; }
   .overlay h1 { font-size: 30px; }
+  .sheet { justify-content: flex-start; overflow-y: auto; padding-top: calc(36px + env(safe-area-inset-top)); background: var(--night); }
+  .sheet dl { margin: 6px 0 0; }
+  .sheet dt { font-family: var(--display); font-variation-settings: "SOFT" 50, "opsz" 36; font-size: 19px;
+    border-top: 1px solid var(--line); padding-top: 16px; }
+  .sheet dd { margin: 4px 0 16px; color: var(--mist); font-size: 13.5px; max-width: 46ch; }
   #qr { background: #fff; padding: 12px; border-radius: 16px; width: min(280px, 74vw); align-self: center; }
   #qr svg { display: block; width: 100%; height: auto; }
   #dim { background: #000; align-items: center; color: #353535; font-size: 13px; letter-spacing: .02em; gap: 18px; }
@@ -121,13 +151,15 @@
 <body>
 
 <section id="home" class="screen">
-  <div class="moon" aria-hidden="true"></div>
+  <div class="sky" aria-hidden="true"><span class="brand">Baby Monitor</span><div class="moon"></div></div>
   <h1>Use this phone as</h1>
-  <button class="choice role" id="beMonitor"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 11l6-3.2v8.4L15 13"/></svg><div><b>Camera</b><span>Leave this phone by the crib</span></div></button>
-  <button class="choice role" id="beRemote"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><div><b>Viewer</b><span>Keep this phone with you</span></div></button>
-  <p class="note">Keep both phones plugged in with this app open.</p>
-  <button class="quiet" id="install" hidden>Add to home screen</button>
-  <button class="quiet" id="reset" hidden>Forget pairing</button>
+  <button class="choice role" id="beMonitor"><i class="ring"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 11l6-3.2v8.4L15 13"/></svg></i><div><b>Camera</b><span>Leave this phone by the crib</span></div></button>
+  <button class="choice role" id="beRemote"><i class="ring"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg></i><div><b>Viewer</b><span>Keep this phone with you</span></div></button>
+  <button class="choice role hush" id="privacyOpen"><i class="ring"><svg viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg></i><div><b>Private by design</b><span>Straight from phone to phone, encrypted. Nothing is recorded.</span></div></button>
+  <footer class="foot">
+    <span>Keep both phones plugged in, with this app open.</span>
+    <span class="links"><button class="quiet" id="install" hidden>Add to home screen</button><button class="quiet" id="reset" hidden>Forget pairing</button></span>
+  </footer>
 </section>
 
 <section id="pair" class="screen" hidden>
@@ -188,6 +220,24 @@
   <button class="choice" id="copy"><b>Copy pairing link</b><span>Anyone with this link can watch, so keep it private</span></button>
   <button class="quiet" onclick="qrbox.hidden=true">Close</button>
 </div>
+<div id="privacy" class="overlay sheet" hidden>
+  <h1>Your privacy</h1>
+  <dl>
+    <dt>Phone to phone</dt>
+    <dd>Picture and sound travel encrypted from the camera phone to the viewer. On the same Wi-Fi they normally stay inside your home network.</dd>
+    <dt>Nothing is recorded</dt>
+    <dd>No video, sound or history is stored, here or anywhere else. Stop the app and it is gone.</dd>
+    <dt>No account, no tracking</dt>
+    <dd>No sign-up, no ads, no analytics. The only thing saved is the pairing code, on your own phones.</dd>
+    <dt>What does go online</dt>
+    <dd>To find each other, both phones contact a public connection service (PeerJS). It learns the pairing code and the phones' network addresses, never the picture or sound. When no direct path exists, for example away from home, the encrypted stream passes through a relay that cannot open it.</dd>
+    <dt>The pairing link is the key</dt>
+    <dd>Anyone who has it can watch, so share it with no one. The camera phone shows how many phones are watching. To make a new key, tap Forget pairing on both phones and pair again.</dd>
+    <dt>Open to inspection</dt>
+    <dd>The full source code is public at github.com/reneaaron/babymonitor.</dd>
+  </dl>
+  <button class="quiet" onclick="privacy.hidden=true">Close</button>
+</div>
 <div id="dim" class="overlay" hidden>Still watching. Tap to wake.</div>
 <div id="tap" class="overlay" hidden><button class="choice lit"><b>Turn on sound</b><span>Your browser needs one tap first</span></button></div>
 <div id="alarm" class="overlay" hidden>
@@ -238,6 +288,7 @@ function setRoom(text) {
 }
 if (location.hash && setRoom(location.hash)) history.replaceState(null, '', location.pathname);
 $('reset').hidden = !room;
+$('privacyOpen').onclick = () => { $('privacy').hidden = false; };
 $('reset').onclick = () => { localStorage.removeItem('room'); location.reload(); };
 
 let active = null, peer = null, wakeLock = null;
