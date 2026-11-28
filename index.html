@@ -48,6 +48,9 @@
   .choice b { display: block; font-family: var(--display); font-variation-settings: "SOFT" 100, "opsz" 36;
     font-weight: 500; font-size: 23px; line-height: 1.2; }
   .choice span { color: var(--mist); font-size: 15px; }
+  .choice.role { display: flex; align-items: center; gap: 18px; }
+  .choice.role svg { flex: none; width: 34px; height: 34px; fill: none; stroke: var(--moon); stroke-width: 1.6;
+    stroke-linecap: round; stroke-linejoin: round; }
   .choice.lit { background: var(--moon); color: #2a2440; }
   .choice.lit span { color: #5c5068; }
   .choice.lit:active { background: #f7e3bb; }
@@ -110,9 +113,9 @@
 
 <section id="home" class="screen">
   <div class="moon" aria-hidden="true"></div>
-  <h1>Which phone is this?</h1>
-  <button class="choice lit" id="beMonitor"><b>Stays with the baby</b><span>Uses the camera and microphone</span></button>
-  <button class="choice" id="beRemote"><b>Comes with you</b><span>Shows the picture and plays the sound</span></button>
+  <h1>Use this phone as</h1>
+  <button class="choice role" id="beMonitor"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 11l6-3.2v8.4L15 13"/></svg><div><b>Camera</b><span>Leave this phone by the crib</span></div></button>
+  <button class="choice role" id="beRemote"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><div><b>Viewer</b><span>Keep this phone with you</span></div></button>
   <p class="note">Keep both phones plugged in with this app open.</p>
   <button class="quiet" id="install" hidden>Add to home screen</button>
   <button class="quiet" id="reset" hidden>Forget pairing</button>
@@ -120,7 +123,7 @@
 
 <section id="pair" class="screen" hidden>
   <h1>Pair the two phones</h1>
-  <p>On the baby's phone, tap Pair. Then scan the code it shows.</p>
+  <p>On the camera phone, tap Pair. Then scan the code it shows.</p>
   <video id="scanv" playsinline muted hidden></video>
   <button class="choice lit" id="scan"><b>Scan the code</b><span>Uses this phone's camera once</span></button>
   <input id="code" placeholder="Or paste the pairing link" autocapitalize="off" autocomplete="off" aria-label="Pairing link">
@@ -169,7 +172,7 @@
 </filter></svg>
 
 <div id="qrbox" class="overlay" hidden>
-  <h1>Scan this with the other phone</h1>
+  <h1>Scan this with the viewer phone</h1>
   <div id="qr"></div>
   <button class="choice" id="copy"><b>Copy pairing link</b><span>Anyone with this link can watch, so keep it private</span></button>
   <button class="quiet" onclick="qrbox.hidden=true">Close</button>
@@ -177,8 +180,8 @@
 <div id="dim" class="overlay" hidden>Still watching. Tap to wake.</div>
 <div id="tap" class="overlay" hidden><button class="choice lit"><b>Turn on sound</b><span>Your browser needs one tap first</span></button></div>
 <div id="alarm" class="overlay" hidden>
-  <h1>Lost the baby's phone</h1>
-  <p>Still trying to reconnect. Check that the other phone is on, unlocked and has Wi-Fi.</p>
+  <h1>Lost the camera phone</h1>
+  <p>Still trying to reconnect. Check that the camera phone is on, unlocked and has Wi-Fi.</p>
   <button class="choice" id="silence"><b>Silence alarm</b><span>It sounds again if the next connection drops</span></button>
 </div>
 
@@ -292,7 +295,7 @@ function heartbeat() {
   const online = peer && !peer.disconnected && !peer.destroyed;
   $('mstatus').className = 'chip dot' + (conns.size ? ' ok' : '');
   $('mstatus').textContent = conns.size ? (conns.size > 1 ? conns.size + ' phones watching' : 'Being watched')
-    : online ? 'Waiting for the other phone' : 'No internet, retrying';
+    : online ? 'Waiting for the viewer' : 'No internet, retrying';
 }
 function startMeter() {
   const ac = new AudioContext(), an = ac.createAnalyser();
@@ -371,7 +374,7 @@ let loud = 0, moving = 0, lastBuzz = 0, notice = '', noticeUntil = 0;
 const LOUD = 0.6, MOVING = 0.02;   // LOUD matches where the ribbon turns red
 
 $('beRemote').onclick = () => room ? startRemote() : show('pair');
-$('codeGo').onclick = () => setRoom($('code').value) ? startRemote() : alert('That is not a pairing link. Copy it from the baby\'s phone under Pair.');
+$('codeGo').onclick = () => setRoom($('code').value) ? startRemote() : alert('That is not a pairing link. Copy it from the camera phone under Pair.');
 $('scan').onclick = async () => {
   if (!('BarcodeDetector' in window)) return alert('This browser cannot scan codes. Paste the pairing link instead.');
   let cam;
@@ -424,7 +427,7 @@ function onBeat(d) {
   lastBeat = Date.now();
   ribbon($('rlevel'), d.l);
   $('rbatt').hidden = d.b == null;
-  $('rbatt').textContent = "Baby's phone " + d.b + '%' + (d.c ? ', charging' : '');
+  $('rbatt').textContent = 'Camera phone ' + d.b + '%' + (d.c ? ', charging' : '');
   $('rTorch').classList.toggle('on', d.t);
   if (d.n !== nightVision) conn.send({ cmd: 'night', on: nightVision });   // also re-syncs after the baby's phone restarts
   // Two beats in a row (about a second) so a single bump or click doesn't count.
