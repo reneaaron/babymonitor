@@ -1,6 +1,6 @@
 // Network first (so updates land immediately), cache as fallback when offline.
-const CACHE = 'babymon-v1';
-const SHELL = ['./', 'index.html', 'peerjs.min.js', 'qrcode.min.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'babymon-v2';
+const SHELL = ['./', 'index.html', 'peerjs.min.js', 'qrcode.min.js', 'fraunces.woff2', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)));

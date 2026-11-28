@@ -3,111 +3,178 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#0b0f14">
+<meta name="theme-color" content="#171a2e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <title>Baby Monitor</title>
 <style>
+  @font-face { font-family: Fraunces; src: url(fraunces.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+  :root {
+    --night: #171a2e; --deep: #0f1120; --dusk: #252a48; --dusk-2: #313760;
+    --moon: #f3d9a4; --mist: #a9b0cf; --cloud: #eef0fa; --blush: #e58f8f; --mint: #8fd3c1;
+    --display: Fraunces, Georgia, serif;
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #0b0f14; color: #e8edf2;
-    font: 16px/1.4 system-ui, sans-serif; overscroll-behavior: none; }
-  section { position: fixed; inset: 0; display: flex; flex-direction: column; }
-  section[hidden] { display: none; }
-  .center { align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; }
-  h1 { font-size: 26px; margin: 0 0 8px; }
-  p { margin: 0; color: #9aa7b4; max-width: 30em; }
-  button { font: inherit; color: inherit; border: 0; border-radius: 14px; background: #1b2530;
-    padding: 14px 18px; cursor: pointer; }
-  button:active { background: #2a3847; }
-  button.big { width: min(320px, 100%); padding: 22px; font-size: 19px; font-weight: 600; }
-  button.primary { background: #3b82f6; }
-  button.link { background: none; color: #9aa7b4; text-decoration: underline; padding: 8px; }
-  button.on { background: #f5c542; color: #111; }
-  input { font: inherit; width: min(320px, 100%); padding: 14px; border-radius: 14px; border: 1px solid #2a3847;
-    background: #111820; color: inherit; }
-  video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+  html, body { margin: 0; height: 100%; background: var(--night); color: var(--cloud);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  [hidden] { display: none !important; }
+  h1 { font-family: var(--display); font-variation-settings: "SOFT" 100, "opsz" 96; font-weight: 420;
+    font-size: clamp(34px, 9.5vw, 46px); line-height: 1.08; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+  p { margin: 0; color: var(--mist); max-width: 32ch; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--moon); outline-offset: 3px; }
+
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column;
+    padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); }
+
+  /* Home: sky on top, choices in thumb reach */
+  #home, #pair { justify-content: flex-end; gap: 14px;
+    background:
+      radial-gradient(1.5px 1.5px at 18% 14%, #fff9 50%, transparent 51%),
+      radial-gradient(1px 1px at 42% 27%, #fff7 50%, transparent 51%),
+      radial-gradient(1.5px 1.5px at 30% 41%, #fff5 50%, transparent 51%),
+      radial-gradient(1px 1px at 8% 33%, #fff6 50%, transparent 51%),
+      radial-gradient(1px 1px at 61% 9%, #fff6 50%, transparent 51%),
+      radial-gradient(120% 60% at 85% 0%, #2c3261 0%, transparent 70%),
+      var(--night); }
+  .moon { position: absolute; top: calc(11vh + env(safe-area-inset-top)); right: 34px; width: 104px; height: 104px;
+    border-radius: 50%; box-shadow: inset -26px 9px 0 0 var(--moon); filter: drop-shadow(0 0 26px #f3d9a455);
+    animation: rise 1.4s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes rise { from { transform: translateY(40px) rotate(-14deg); opacity: 0; } }
+  #home h1, #pair h1 { margin-bottom: 10px; }
+  .choice { display: block; width: 100%; text-align: left; padding: 20px 22px; border-radius: 22px;
+    background: var(--dusk); transition: transform .12s, background .12s; }
+  .choice:active { transform: scale(.98); background: var(--dusk-2); }
+  .choice b { display: block; font-family: var(--display); font-variation-settings: "SOFT" 100, "opsz" 36;
+    font-weight: 500; font-size: 23px; line-height: 1.2; }
+  .choice span { color: var(--mist); font-size: 15px; }
+  .choice.lit { background: var(--moon); color: #2a2440; }
+  .choice.lit span { color: #5c5068; }
+  .choice.lit:active { background: #f7e3bb; }
+  .note { font-size: 14px; margin-top: 6px; }
+  .quiet { color: var(--mist); font-size: 14px; text-decoration: underline; text-underline-offset: 3px;
+    padding: 10px 0; align-self: flex-start; }
+  input { font: inherit; width: 100%; padding: 16px 18px; border-radius: 16px; border: 1.5px solid var(--dusk-2);
+    background: var(--deep); color: inherit; }
+  input::placeholder { color: #6f7699; }
+  #scanv { width: 100%; height: 34vh; object-fit: cover; border-radius: 22px; background: var(--deep); }
+
+  /* Live screens */
+  .live { padding: 0; background: var(--deep); }
   .stage { flex: 1; min-height: 0; position: relative; }
-  .pill { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px;
-    display: flex; gap: 8px; align-items: center; justify-content: space-between; pointer-events: none; }
-  .pill span { background: #000a; padding: 6px 12px; border-radius: 99px; font-size: 14px; }
-  .dot::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-    background: #ef4444; margin-right: 8px; }
-  .dot.ok::before { background: #22c55e; }
-  .meter { height: 10px; background: #1b2530; }
-  .meter i { display: block; height: 100%; width: 0; background: #22c55e; transition: width .25s linear; }
-  .meter i.loud { background: #f59e0b; }
-  .bar { display: flex; gap: 8px; padding: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
-  .bar button { flex: 1; padding: 14px 6px; font-size: 15px; }
-  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: #0b0f14f2; }
-  .overlay[hidden] { display: none; }
-  #dim { background: #000; color: #333; }
-  #qr { background: #fff; padding: 8px; border-radius: 12px; width: min(300px, 80vw); }
+  .stage video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .chips { position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; right: 14px;
+    display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .chip { background: #0f1120b8; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    padding: 7px 13px; border-radius: 99px; font-size: 14px; }
+  .dot::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--blush); margin-right: 8px; vertical-align: 1px; }
+  .dot.ok::before { background: var(--mint); animation: breathe 3.2s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .35; } }
+  .deck { background: var(--night); border-radius: 26px 26px 0 0; margin-top: -26px; position: relative;
+    padding: 14px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .sound { display: flex; align-items: center; gap: 12px; padding: 0 6px 12px; }
+  .sound small { color: var(--mist); font-size: 12.5px; line-height: 1.2; flex: none; width: 5.2em; }
+  .sound canvas { flex: 1; min-width: 0; height: 44px; }
+  .keys { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .key { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 4px 10px; min-height: 64px;
+    border-radius: 18px; background: var(--dusk); font-size: 13px; color: var(--cloud); transition: background .12s; }
+  .key:active { background: var(--dusk-2); }
+  .key svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7;
+    stroke-linecap: round; stroke-linejoin: round; }
+  .key.on { background: var(--moon); color: #2a2440; }
+  .key.end { background: none; color: var(--mist); }
+  .keys.six { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); }
+  .keys.six .key { min-height: 58px; padding: 10px 4px 8px; }
+  video.nv { filter: url(#nv); }
+
+  /* Overlays */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center;
+    gap: 16px; padding: 28px; background: #171a2ef5; }
+  .overlay h1 { font-size: 32px; }
+  #qr { background: #fff; padding: 12px; border-radius: 22px; width: min(300px, 78vw); align-self: center; }
   #qr svg { display: block; width: 100%; height: auto; }
-  #alarm { background: #7f1d1dee; }
-  #scanv { width: min(320px, 100%); height: 240px; border-radius: 14px; }
+  #dim { background: #000; align-items: center; color: #3a3a3a; font-size: 14px; gap: 18px; }
+  #dim::before { content: ""; width: 44px; height: 44px; border-radius: 50%; box-shadow: inset -11px 4px 0 0 #2b2b2b; }
+  #alarm { background: #5c2230f7; animation: throb 1s ease-in-out infinite; }
+  #alarm p { color: #f6d7d7; }
+  @keyframes throb { 50% { background: #7a2b3cf7; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 
-<section id="home" class="center">
-  <h1>Baby Monitor</h1>
-  <p>Pick what this phone does. Both phones stay on, screen up, ideally on a charger.</p>
-  <button class="big primary" id="beMonitor">Baby unit<br><small>camera + microphone</small></button>
-  <button class="big" id="beRemote">Parent unit<br><small>watch + listen</small></button>
-  <button class="link" id="reset" hidden>Reset pairing</button>
+<section id="home" class="screen">
+  <div class="moon" aria-hidden="true"></div>
+  <h1>Which phone is this?</h1>
+  <button class="choice lit" id="beMonitor"><b>Stays with the baby</b><span>Uses the camera and microphone</span></button>
+  <button class="choice" id="beRemote"><b>Comes with you</b><span>Shows the picture and plays the sound</span></button>
+  <p class="note">Keep both phones plugged in with this app open.</p>
+  <button class="quiet" id="reset" hidden>Forget pairing</button>
 </section>
 
-<section id="pair" class="center" hidden>
-  <h1>Pair with baby unit</h1>
-  <p>On the baby unit tap <b>Pair</b>, then scan its QR code here.</p>
+<section id="pair" class="screen" hidden>
+  <h1>Pair the two phones</h1>
+  <p>On the baby's phone, tap Pair. Then scan the code it shows.</p>
   <video id="scanv" playsinline muted hidden></video>
-  <button class="big primary" id="scan">Scan QR code</button>
-  <input id="code" placeholder="…or paste pairing link" autocapitalize="off" autocomplete="off">
-  <button id="codeGo">Connect</button>
-  <button class="link" onclick="location.reload()">Back</button>
+  <button class="choice lit" id="scan"><b>Scan the code</b><span>Uses this phone's camera once</span></button>
+  <input id="code" placeholder="Or paste the pairing link" autocapitalize="off" autocomplete="off" aria-label="Pairing link">
+  <button class="choice" id="codeGo"><b>Connect</b></button>
+  <button class="quiet" onclick="location.reload()">Back</button>
 </section>
 
-<section id="monitor" hidden>
+<section id="monitor" class="screen live" hidden>
   <div class="stage">
     <video id="lv" playsinline muted autoplay></video>
-    <div class="pill"><span id="mstatus" class="dot">Starting…</span></div>
+    <div class="chips"><span id="mstatus" class="chip dot">Starting</span></div>
   </div>
-  <div class="meter"><i id="mlevel"></i></div>
-  <div class="bar">
-    <button id="mPair">Pair</button>
-    <button id="mFlip">Flip cam</button>
-    <button id="mDim">Dim screen</button>
-    <button onclick="location.reload()">Stop</button>
+  <div class="deck">
+    <div class="sound"><small>Sound, last minute</small><canvas id="mlevel"></canvas></div>
+    <div class="keys">
+      <button class="key" id="mPair"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM19 14h1M14 19v1"/></svg><span>Pair</span></button>
+      <button class="key" id="mFlip"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.6 12.6a2.6 2.6 0 0 1 4.6-1.2M14.4 14.4a2.6 2.6 0 0 1-4.6 1.2"/></svg><span>Flip camera</span></button>
+      <button class="key" id="mDim"><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Dim screen</span></button>
+      <button class="key end" onclick="location.reload()"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg><span>Stop</span></button>
+    </div>
   </div>
 </section>
 
-<section id="remote" hidden>
+<section id="remote" class="screen live" hidden>
   <div class="stage">
     <video id="rv" playsinline autoplay></video>
-    <div class="pill"><span id="rstatus" class="dot">Connecting…</span><span id="rbatt" hidden></span></div>
+    <div class="chips"><span id="rstatus" class="chip dot">Connecting</span><span id="rbatt" class="chip" hidden></span></div>
   </div>
-  <div class="meter"><i id="rlevel"></i></div>
-  <div class="bar">
-    <button id="rMute">Mute</button>
-    <button id="rTorch">Light</button>
-    <button id="rFlip">Flip cam</button>
-    <button onclick="location.reload()">Stop</button>
+  <div class="deck">
+    <div class="sound"><small>Sound, last minute</small><canvas id="rlevel"></canvas></div>
+    <div class="keys six">
+      <button class="key" id="rMute"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span>Mute</span></button>
+      <button class="key" id="rTorch"><svg viewBox="0 0 24 24"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-4 10.5c.8.8 1.2 1.6 1.3 2.5h5.4c.1-.9.5-1.7 1.3-2.5A6 6 0 0 0 12 3z"/></svg><span>Night light</span></button>
+      <button class="key" id="rNight"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><span>Night vision</span></button>
+      <button class="key" id="rBuzz"><svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9.5v5M19.5 9.5v5"/></svg><span>Buzz alerts</span></button>
+      <button class="key" id="rFlip"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><path d="M9.6 12.6a2.6 2.6 0 0 1 4.6-1.2M14.4 14.4a2.6 2.6 0 0 1-4.6 1.2"/></svg><span>Flip camera</span></button>
+      <button class="key end" onclick="location.reload()"><svg viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2.5"/></svg><span>Stop</span></button>
+    </div>
   </div>
 </section>
 
+<!-- Night vision: drop colour, lift the shadows (gamma) rather than just multiplying brightness -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="nv" color-interpolation-filters="sRGB">
+  <feColorMatrix type="saturate" values="0"/>
+  <feComponentTransfer><feFuncR type="gamma" amplitude="1.15" exponent="0.45"/><feFuncG type="gamma" amplitude="1.15" exponent="0.45"/><feFuncB type="gamma" amplitude="1.15" exponent="0.45"/></feComponentTransfer>
+</filter></svg>
+
 <div id="qrbox" class="overlay" hidden>
-  <p>Scan with the parent phone</p>
+  <h1>Scan this with the other phone</h1>
   <div id="qr"></div>
-  <button id="copy">Copy pairing link</button>
-  <button class="link" onclick="qrbox.hidden=true">Close</button>
+  <button class="choice" id="copy"><b>Copy pairing link</b><span>Anyone with this link can watch, so keep it private</span></button>
+  <button class="quiet" onclick="qrbox.hidden=true">Close</button>
 </div>
-<div id="dim" class="overlay" hidden>Monitoring — tap to wake</div>
-<div id="tap" class="overlay" hidden><button class="big primary">Tap to enable sound</button></div>
+<div id="dim" class="overlay" hidden>Still watching. Tap to wake.</div>
+<div id="tap" class="overlay" hidden><button class="choice lit"><b>Turn on sound</b><span>Your browser needs one tap first</span></button></div>
 <div id="alarm" class="overlay" hidden>
-  <h1>Connection to baby unit lost</h1>
-  <p style="color:#fff">Still retrying. Check the other phone.</p>
-  <button class="big" id="silence">Silence alarm</button>
+  <h1>Lost the baby's phone</h1>
+  <p>Still trying to reconnect. Check that the other phone is on, unlocked and has Wi-Fi.</p>
+  <button class="choice" id="silence"><b>Silence alarm</b><span>It sounds again if the next connection drops</span></button>
 </div>
 
 <script src="peerjs.min.js"></script>
@@ -115,6 +182,28 @@
 <script>
 const $ = id => document.getElementById(id);
 const show = id => document.querySelectorAll('section').forEach(s => s.hidden = s.id !== id);
+
+// Sound ribbon: one bar per half second, newest on the right, a minute wide.
+const BARS = 120;
+function ribbon(canvas, value) {
+  const hist = canvas.hist ||= [];
+  hist.push(value);
+  if (hist.length > BARS) hist.shift();
+  canvas.dataset.level = value;
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const g = canvas.getContext('2d'), step = w / BARS;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  hist.forEach((v, i) => {
+    const age = (hist.length - 1 - i) / BARS, bar = Math.max(2, v * h);
+    g.globalAlpha = 1 - age * 0.75;
+    g.fillStyle = v > 0.6 ? '#e58f8f' : '#f3d9a4';
+    g.beginPath();
+    g.roundRect(w - (hist.length - i) * step + step * 0.2, (h - bar) / 2, step * 0.6, bar, step);
+    g.fill();
+  });
+}
 const PREFIX = 'babymon-';
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
 
@@ -137,9 +226,9 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('
 document.addEventListener('visibilitychange', () => { if (active && document.visibilityState === 'visible') keepAwake(); });
 
 // ───────────── Baby unit ─────────────
-let stream, facing = 'environment', torch = false, level = 0, battery = null;
+let stream, facing = 'environment', torch = false, night = false, level = 0, motion = 0, settle = 0, battery = null;
 const conns = new Map(), calls = new Map();   // keyed by parent peer id
-const camera = () => ({ facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 15 } });
+const camera = () => ({ facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: night ? 8 : 15 } });   // fewer frames = longer exposure = brighter in the dark
 
 $('beMonitor').onclick = async () => {
   try {
@@ -148,13 +237,14 @@ $('beMonitor').onclick = async () => {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
       video: camera(),
     });
-  } catch (e) { alert('Camera and microphone access needed: ' + e.message); return; }
+  } catch (e) { alert('This phone needs camera and microphone access to watch the baby. ' + e.message); return; }
   if (!room) setRoom(newRoom());
   active = 'monitor';
   show('monitor');
   $('lv').srcObject = stream;
   keepAwake();
   startMeter();
+  startMotion();
   navigator.getBattery?.().then(b => { battery = b; }).catch(() => {});
   monitorPeer();
   setInterval(heartbeat, 500);
@@ -169,7 +259,11 @@ function monitorPeer() {
       conns.set(id, conn);
       calls.set(id, peer.call(id, stream));
     });
-    conn.on('data', d => { if (d.cmd === 'flip') flip(); if (d.cmd === 'torch') setTorch(!torch); });
+    conn.on('data', d => {
+      if (d.cmd === 'flip') flip();
+      if (d.cmd === 'torch') { torch = !torch; applyCam(); }
+      if (d.cmd === 'night') { night = !!d.on; applyCam(); }
+    });
     conn.on('close', () => { if (conns.get(id) === conn) drop(id); });
   });
   peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed) peer.reconnect(); }, 2000));
@@ -181,18 +275,19 @@ function drop(id) {
   conns.get(id)?.close(); conns.delete(id);
 }
 function heartbeat() {
-  const msg = { l: level, b: battery ? Math.round(battery.level * 100) : null, c: !!battery?.charging, t: torch, f: facing };
+  const msg = { l: level, b: battery ? Math.round(battery.level * 100) : null, c: !!battery?.charging, t: torch, n: night, m: motion };
   for (const [id, conn] of conns) {
     const state = calls.get(id)?.peerConnection?.iceConnectionState;
     if (!conn.open || state === 'failed' || state === 'closed') drop(id);
     else conn.send(msg);
   }
-  $('mlevel').style.width = level * 100 + '%';
+  ribbon($('mlevel'), level);
   level = 0;
+  motion = 0;
   const online = peer && !peer.disconnected && !peer.destroyed;
-  $('mstatus').className = 'dot' + (conns.size ? ' ok' : '');
-  $('mstatus').textContent = conns.size ? conns.size + ' parent unit' + (conns.size > 1 ? 's' : '') + ' connected'
-    : online ? 'Waiting for parent unit' : 'No network — retrying';
+  $('mstatus').className = 'chip dot' + (conns.size ? ' ok' : '');
+  $('mstatus').textContent = conns.size ? (conns.size > 1 ? conns.size + ' phones watching' : 'Being watched')
+    : online ? 'Waiting for the other phone' : 'No internet, retrying';
 }
 function startMeter() {
   const ac = new AudioContext(), an = ac.createAnalyser();
@@ -211,6 +306,7 @@ function startMeter() {
 async function flip() {
   facing = facing === 'environment' ? 'user' : 'environment';
   torch = false;
+  settle = Date.now() + 3000;
   const old = stream.getVideoTracks()[0];
   old?.stop();   // many phones can't open both cameras at once
   try {
@@ -220,11 +316,35 @@ async function flip() {
     $('lv').srcObject = stream;
     for (const call of calls.values())
       call.peerConnection?.getSenders().find(s => s.track?.kind === 'video')?.replaceTrack(track);
+    if (night) applyCam();
   } catch (e) { console.warn('flip', e); }
 }
-async function setTorch(on) {
-  try { await stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); torch = on; }
-  catch { torch = false; }
+// Movement: compare tiny grayscale frames, report the average change (0..1).
+function startMotion() {
+  const W = 32, H = 24, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  let prev = null, prevMean = 0;
+  setInterval(() => {
+    if (!$('lv').videoWidth) return;
+    g.drawImage($('lv'), 0, 0, W, H);
+    const px = g.getImageData(0, 0, W, H).data, cur = new Uint8Array(W * H);
+    let sum = 0, diff = 0;
+    for (let i = 0; i < cur.length; i++) sum += cur[i] = (px[i * 4] + px[i * 4 + 1] * 2 + px[i * 4 + 2]) >> 2;
+    const mean = sum / cur.length;
+    // Subtract the overall brightness shift so auto-exposure adjusting doesn't read as movement.
+    if (prev) for (let i = 0; i < cur.length; i++) diff += Math.abs((cur[i] - mean) - (prev[i] - prevMean));
+    prev = cur; prevMean = mean;
+    if (Date.now() > settle) motion = Math.max(motion, diff / cur.length / 255);   // ignore our own camera changes
+  }, 500);
+}
+// applyConstraints replaces everything, so torch + night always go out together.
+async function applyCam() {
+  settle = Date.now() + 3000;
+  const track = stream.getVideoTracks()[0], caps = track.getCapabilities?.() || {}, adv = {};
+  if (caps.torch) adv.torch = torch; else torch = false;
+  if (caps.exposureCompensation) adv.exposureCompensation = night ? caps.exposureCompensation.max : 0;
+  try { await track.applyConstraints({ ...camera(), advanced: [adv] }); } catch (e) { console.warn('camera', e); }
 }
 $('mFlip').onclick = flip;
 $('mDim').onclick = () => { $('dim').hidden = false; };
@@ -237,18 +357,21 @@ $('mPair').onclick = () => {
   $('qrbox').hidden = false;
 };
 const pairLink = () => location.origin + location.pathname + '#r=' + room;
-$('copy').onclick = () => navigator.clipboard.writeText(pairLink()).then(() => { $('copy').textContent = 'Copied'; });
+$('copy').onclick = () => navigator.clipboard.writeText(pairLink()).then(() => { $('copy').firstElementChild.textContent = 'Link copied'; });
 
 // ───────────── Parent unit ─────────────
 let conn = null, lastBeat = 0, lastTry = 0, silenced = false, alarmCtx = null;
+let nightVision = localStorage.getItem('night') === '1', buzz = localStorage.getItem('buzz') === '1';
+let loud = 0, moving = 0, lastBuzz = 0, notice = '', noticeUntil = 0;
+const LOUD = 0.6, MOVING = 0.02;   // LOUD matches where the ribbon turns red
 
 $('beRemote').onclick = () => room ? startRemote() : show('pair');
-$('codeGo').onclick = () => setRoom($('code').value) ? startRemote() : alert('That is not a pairing link.');
+$('codeGo').onclick = () => setRoom($('code').value) ? startRemote() : alert('That is not a pairing link. Copy it from the baby\'s phone under Pair.');
 $('scan').onclick = async () => {
-  if (!('BarcodeDetector' in window)) return alert('QR scanning not supported in this browser — paste the pairing link instead.');
+  if (!('BarcodeDetector' in window)) return alert('This browser cannot scan codes. Paste the pairing link instead.');
   let cam;
   try { cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }); }
-  catch (e) { return alert('Camera access needed to scan: ' + e.message); }
+  catch (e) { return alert('Scanning needs camera access. ' + e.message); }
   const v = $('scanv');
   v.hidden = false; v.srcObject = cam; await v.play();
   const detector = new BarcodeDetector({ formats: ['qr_code'] });
@@ -288,22 +411,31 @@ function dial() {
   if (peer.destroyed) return remotePeer();
   if (peer.disconnected) return peer.reconnect();   // fires 'open' again → dial
   conn?.close();
-  conn = peer.connect(PREFIX + room);
-  conn.on('data', onBeat);
+  const c = conn = peer.connect(PREFIX + room);
+  // Redials can overlap; whichever connection actually delivers heartbeats is the one commands go to.
+  c.on('data', d => { conn = c; onBeat(d); });
 }
 function onBeat(d) {
   lastBeat = Date.now();
-  $('rlevel').style.width = d.l * 100 + '%';
-  $('rlevel').className = d.l > 0.6 ? 'loud' : '';
+  ribbon($('rlevel'), d.l);
   $('rbatt').hidden = d.b == null;
-  $('rbatt').textContent = 'Baby unit ' + d.b + '%' + (d.c ? ' ⚡' : '');
-  $('rTorch').className = d.t ? 'on' : '';
+  $('rbatt').textContent = "Baby's phone " + d.b + '%' + (d.c ? ', charging' : '');
+  $('rTorch').classList.toggle('on', d.t);
+  if (d.n !== nightVision) conn.send({ cmd: 'night', on: nightVision });   // also re-syncs after the baby's phone restarts
+  // Two beats in a row (about a second) so a single bump or click doesn't count.
+  loud = d.l > LOUD ? loud + 1 : 0;
+  moving = d.m > MOVING ? moving + 1 : 0;
+  if (loud >= 2 || moving >= 2) {
+    notice = loud >= 2 ? 'Noise' : 'Movement';
+    noticeUntil = Date.now() + 4000;
+    if (buzz && Date.now() - lastBuzz > 8000) { lastBuzz = Date.now(); navigator.vibrate?.([400, 150, 400]); }
+  }
 }
 // The heartbeat is the source of truth: WebRTC close events are unreliable when Wi-Fi just vanishes.
 function watchdog() {
   const gap = Date.now() - lastBeat, ok = gap < 4000;
-  $('rstatus').className = 'dot' + (ok ? ' ok' : '');
-  $('rstatus').textContent = ok ? 'Live' : 'No signal — retrying';
+  $('rstatus').className = 'chip dot' + (ok ? ' ok' : '');
+  $('rstatus').textContent = !ok ? 'Reconnecting' : Date.now() < noticeUntil ? notice : 'Live';
   if (!ok && Date.now() - lastTry > 5000) dial();
   if (ok) silenced = false;
   const alarm = gap > 15000 && !silenced;
@@ -324,8 +456,19 @@ $('silence').onclick = () => { silenced = true; $('alarm').hidden = true; };
 $('tap').onclick = () => { $('tap').hidden = true; $('rv').play(); };
 $('rMute').onclick = () => {
   $('rv').muted = !$('rv').muted;
-  $('rMute').textContent = $('rv').muted ? 'Unmute' : 'Mute';
-  $('rMute').className = $('rv').muted ? 'on' : '';
+  $('rMute').lastElementChild.textContent = $('rv').muted ? 'Unmute' : 'Mute';
+  $('rMute').classList.toggle('on', $('rv').muted);
+};
+function paintToggles() {
+  $('rv').classList.toggle('nv', nightVision);
+  $('rNight').classList.toggle('on', nightVision);
+  $('rBuzz').classList.toggle('on', buzz);
+}
+paintToggles();
+$('rNight').onclick = () => { nightVision = !nightVision; localStorage.setItem('night', +nightVision); paintToggles(); };
+$('rBuzz').onclick = () => {
+  buzz = !buzz; localStorage.setItem('buzz', +buzz); paintToggles();
+  if (buzz) navigator.vibrate?.(200);   // so you feel what an alert is like
 };
 $('rTorch').onclick = () => conn?.open && conn.send({ cmd: 'torch' });
 $('rFlip').onclick = () => conn?.open && conn.send({ cmd: 'flip' });
