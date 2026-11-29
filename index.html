@@ -59,6 +59,8 @@
   .foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 18px;
     margin-top: 20px; font-size: 12.5px; color: #6f748a; }
   .foot .links { display: flex; gap: 18px; }
+  .foot > span { flex-basis: 100%; }
+  .foot .assure { color: var(--mist); margin-bottom: 4px; }
   .quiet { color: var(--mist); font-size: 13.5px; text-decoration: underline; text-decoration-color: #ffffff40;
     text-underline-offset: 4px; padding: 10px 0; align-self: flex-start; }
   .foot .quiet { font-size: 12.5px; padding: 6px 0; }
@@ -138,6 +140,7 @@
   <button class="choice role" id="beMonitor"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="12" height="10" rx="2.5"/><path d="M15 11l6-3.2v8.4L15 13"/></svg><div><b>Camera</b><span>Leave this phone by the crib</span></div></button>
   <button class="choice role" id="beRemote"><svg viewBox="0 0 24 24"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg><div><b>Viewer</b><span>Keep this phone with you</span></div></button>
   <footer class="foot">
+    <span class="assure">Picture and sound go straight from phone to phone, encrypted. Nothing is recorded.</span>
     <span>Keep both phones plugged in, with this app open.</span>
     <span class="links"><button class="quiet" id="privacyOpen">Privacy</button><button class="quiet" id="install" hidden>Add to home screen</button><button class="quiet" id="reset" hidden>Forget pairing</button></span>
   </footer>
