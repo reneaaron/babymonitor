@@ -117,11 +117,6 @@
   .overlay { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center;
     gap: 16px; padding: 28px; background: #0e1222f7; }
   .overlay h1 { font-size: 30px; }
-  .sheet { justify-content: flex-start; overflow-y: auto; padding-top: calc(36px + env(safe-area-inset-top)); background: var(--night); }
-  .sheet dl { margin: 6px 0 0; }
-  .sheet dt { font-family: var(--display); font-variation-settings: "SOFT" 50, "opsz" 36; font-size: 19px;
-    border-top: 1px solid var(--line); padding-top: 16px; }
-  .sheet dd { margin: 4px 0 16px; color: var(--mist); font-size: 13.5px; max-width: 46ch; }
   #qr { background: #fff; padding: 12px; border-radius: 16px; width: min(280px, 74vw); align-self: center; }
   #qr svg { display: block; width: 100%; height: auto; }
   #dim { background: #000; align-items: center; color: #353535; font-size: 13px; letter-spacing: .02em; gap: 18px; }
@@ -142,7 +137,7 @@
   <footer class="foot">
     <span class="assure">Picture and sound go straight from phone to phone, encrypted. Nothing is recorded.</span>
     <span>Keep both phones plugged in, with this app open.</span>
-    <span class="links"><button class="quiet" id="privacyOpen">Privacy</button><button class="quiet" id="install" hidden>Add to home screen</button><button class="quiet" id="reset" hidden>Forget pairing</button></span>
+    <span class="links"><button class="quiet" id="install" hidden>Add to home screen</button><button class="quiet" id="reset" hidden>Forget pairing</button></span>
   </footer>
 </section>
 
@@ -204,24 +199,6 @@
   <button class="choice" id="copy"><b>Copy pairing link</b><span>Anyone with this link can watch, so keep it private</span></button>
   <button class="quiet" onclick="qrbox.hidden=true">Close</button>
 </div>
-<div id="privacy" class="overlay sheet" hidden>
-  <h1>Your privacy</h1>
-  <dl>
-    <dt>Phone to phone</dt>
-    <dd>Picture and sound travel encrypted from the camera phone to the viewer. On the same Wi-Fi they normally stay inside your home network.</dd>
-    <dt>Nothing is recorded</dt>
-    <dd>No video, sound or history is stored, here or anywhere else. Stop the app and it is gone.</dd>
-    <dt>No account, no tracking</dt>
-    <dd>No sign-up, no ads, no analytics. The only thing saved is the pairing code, on your own phones.</dd>
-    <dt>What does go online</dt>
-    <dd>To find each other, both phones contact a public connection service (PeerJS). It learns the pairing code and the phones' network addresses, never the picture or sound. When no direct path exists, for example away from home, the encrypted stream passes through a relay that cannot open it.</dd>
-    <dt>The pairing link is the key</dt>
-    <dd>Anyone who has it can watch, so share it with no one. The camera phone shows how many phones are watching. To make a new key, tap Forget pairing on both phones and pair again.</dd>
-    <dt>Open to inspection</dt>
-    <dd>The full source code is public at github.com/reneaaron/babymonitor.</dd>
-  </dl>
-  <button class="quiet" onclick="privacy.hidden=true">Close</button>
-</div>
 <div id="dim" class="overlay" hidden>Still watching. Tap to wake.</div>
 <div id="tap" class="overlay" hidden><button class="choice lit"><b>Turn on sound</b><span>Your browser needs one tap first</span></button></div>
 <div id="alarm" class="overlay" hidden>
@@ -272,7 +249,6 @@ function setRoom(text) {
 }
 if (location.hash && setRoom(location.hash)) history.replaceState(null, '', location.pathname);
 $('reset').hidden = !room;
-$('privacyOpen').onclick = () => { $('privacy').hidden = false; };
 $('reset').onclick = () => { localStorage.removeItem('room'); location.reload(); };
 
 let active = null, peer = null, wakeLock = null;
